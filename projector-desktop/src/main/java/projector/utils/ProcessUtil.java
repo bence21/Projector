@@ -15,8 +15,10 @@ public class ProcessUtil {
             String processName = "Projector.exe";
             String targetFolder = System.getProperty("user.dir");
 
-            // Get the current process ID
-            String currentPid = String.valueOf(ProcessHandle.current().pid());
+            // The packaged app is two Projector.exe processes: a launcher and this JVM.
+            // The launcher is our parent. Killing it closes the Windows job and exits this launch.
+            long currentPid = ProcessHandle.current().pid();
+            long parentPid = ProcessHandle.current().parent().map(ProcessHandle::pid).orElse(-1L);
 
             // Step 1: Run the WMIC query
             String query = "wmic process where \"name='" + processName + "'\" get ProcessId,ExecutablePath";
@@ -38,8 +40,9 @@ public class ProcessUtil {
                     String executablePath = details[0];
                     String pid = details[1];
 
-                    // Step 3: Check if the process is from the target folder and not the current process
-                    if (executablePath.equalsIgnoreCase(targetFolder + "\\Projector.exe") && !pid.equals(currentPid)) {
+                    // Step 3: Check if the process is from the target folder and is another launch
+                    if (executablePath.equalsIgnoreCase(targetFolder + "\\Projector.exe")
+                            && !isSameLaunch(pid, currentPid, parentPid)) {
                         System.out.println("Found process in target folder: " + executablePath + " (PID: " + pid + ")");
 
                         // Ask for confirmation if the flag is true
@@ -75,6 +78,15 @@ public class ProcessUtil {
             LOG.error(e.getMessage(), e);
         }
         return true;
+    }
+
+    static boolean isSameLaunch(String pid, long currentPid, long parentPid) {
+        try {
+            long parsed = Long.parseLong(pid.trim());
+            return parsed == currentPid || parsed == parentPid;
+        } catch (NumberFormatException e) {
+            return true;
+        }
     }
 
 }
