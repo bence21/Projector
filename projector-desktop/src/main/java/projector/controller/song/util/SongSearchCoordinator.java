@@ -24,16 +24,22 @@ public class SongSearchCoordinator {
 
     private final AtomicReference<List<?>> livePartialResults = new AtomicReference<>();
 
+    /**
+     * Starts a new search generation. The previous worker should observe
+     * {@link #isCancelled(int)} between songs and exit — we do not
+     * {@link Thread#interrupt()} so H2/ORMLite lazy reads are not aborted mid-NIO.
+     */
     public synchronized int beginSearch() {
-        Thread previous = activeSearchThread;
-        if (previous != null) {
-            previous.interrupt();
-        }
+        activeSearchThread = null;
         return ++searchGeneration;
     }
 
     public void setActiveThread(Thread thread) {
         this.activeSearchThread = thread;
+    }
+
+    public boolean isCancelled(int generation) {
+        return generation != searchGeneration;
     }
 
     public void updateLivePartial(List<?> partial) {

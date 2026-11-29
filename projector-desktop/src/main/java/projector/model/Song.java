@@ -5,6 +5,8 @@ import com.google.gson.annotations.Expose;
 import com.j256.ormlite.dao.ForeignCollection;
 import com.j256.ormlite.field.DatabaseField;
 import com.j256.ormlite.field.ForeignCollectionField;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import projector.utils.CloneUtil;
 import projector.utils.SongVerseHolder;
 
@@ -17,6 +19,7 @@ import static projector.utils.StringUtils.stripAccents;
 
 public class Song extends BaseEntity {
 
+    private static final Logger LOG = LoggerFactory.getLogger(Song.class);
     private static final long currentDate = new Date().getTime();
     @Expose
     @DatabaseField
@@ -215,15 +218,28 @@ public class Song extends BaseEntity {
 
     public List<SongVerse> getVerses() {
         if (verses == null) {
-            if (songVerseForeignCollection != null) {
-                List<SongVerse> songVerses = new ArrayList<>(songVerseForeignCollection.size());
-                songVerses.addAll(songVerseForeignCollection);
-                verses = songVerses;
-            } else {
-                verses = new ArrayList<>();
-            }
+            verses = loadVersesFromForeignCollectionOrEmpty();
         }
         return verses;
+    }
+
+    /**
+     * Materialize ORMLite lazy SongVerse rows once. If H2/ORMLite fails
+     * (ClosedChannelException / closed file), return empty and cache it so
+     * song search does not retry the closed channel on every song.
+     */
+    private List<SongVerse> loadVersesFromForeignCollectionOrEmpty() {
+        if (songVerseForeignCollection == null) {
+            return new ArrayList<>();
+        }
+        try {
+            List<SongVerse> songVerses = new ArrayList<>(songVerseForeignCollection.size());
+            songVerses.addAll(songVerseForeignCollection);
+            return songVerses;
+        } catch (RuntimeException e) {
+            LOG.warn("Failed to load lazy SongVerse collection for song id={}; using empty verses", getId(), e);
+            return new ArrayList<>();
+        }
     }
 
     public void setVerses(List<SongVerse> verseList) {
