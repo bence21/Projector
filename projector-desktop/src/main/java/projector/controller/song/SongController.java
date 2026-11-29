@@ -84,6 +84,7 @@ import projector.controller.song.util.OrderMethod;
 import projector.controller.song.util.ScheduleSong;
 import projector.controller.song.util.SearchedSong;
 import projector.controller.song.util.SongSearchCoordinator;
+import projector.controller.song.util.SongSearchMatch;
 import projector.controller.song.util.SongTextFlow;
 import projector.controller.song.util.SongVersionGroupUtil;
 import projector.controller.util.ControllerUtil;
@@ -512,7 +513,7 @@ public class SongController {
                             ForkBadgeKind forkBadgeKind = SongForkBadgeFactory.resolve(canonicalSong);
                             ImageView forkBadge = SongForkBadgeFactory.createFromKind(forkBadgeKind);
                             addSongListTitleRow(children, title, forkBadge, song);
-                            if (searchedSong.getFoundAtVerse() != null) {
+                            if (SongSearchMatch.hasVisibleFoundAtVerse(searchedSong.getFoundAtVerse())) {
                                 Text text = new Text(searchedSong.getFoundAtVerse());
                                 text.setFill(Color.rgb(17, 150, 0));
                                 children.add(text);
@@ -2706,16 +2707,9 @@ public class SongController {
         } else {
             final List<SongVerse> verses = song.getVerses();
             for (SongVerse verse : verses) {
-                if (verse.getStrippedText().contains(searchText)) {
+                if (verse.getStrippedText() != null && verse.getStrippedText().contains(searchText)) {
                     contains = true;
-                    line = "\n";
-                    final int k = 35;
-                    final String text1 = verse.getText();
-                    if (text1.length() > k) {
-                        line += text1.substring(0, k).replaceAll("\\n", " ") + "...";
-                    } else {
-                        line += text1;
-                    }
+                    line = SongSearchMatch.verseMatchSnippet(verse.getText());
                     break;
                 }
             }
