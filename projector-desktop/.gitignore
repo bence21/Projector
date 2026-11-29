@@ -14,3 +14,4 @@ data/
 *.log
 /bin/
 /data*/
+__pycache__/
