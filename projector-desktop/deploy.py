@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import re
+import ssl
 import sys
 import urllib.error
 import urllib.parse
@@ -24,6 +25,8 @@ from dataclasses import dataclass
 from http.cookiejar import CookieJar
 from pathlib import Path
 from typing import Any, Optional
+
+import certifi
 
 from createProd import DesktopProductionBuilder, Version
 
@@ -82,6 +85,15 @@ def _require_string(data: dict[str, Any], key: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"deploy.config.json: {key} is required")
     return value.strip()
+
+
+def _build_opener(cookie_jar: CookieJar) -> urllib.request.OpenerDirector:
+    """Verify TLS with certifi. The Windows root store rejects the current Let's Encrypt chain."""
+    context = ssl.create_default_context(cafile=certifi.where())
+    return urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(cookie_jar),
+        urllib.request.HTTPSHandler(context=context),
+    )
 
 
 def _multipart_body(file_path: Path, field_name: str = "file") -> tuple[bytes, str]:
@@ -188,7 +200,7 @@ class DesktopDeployer:
 
     def login(self, config: DeployConfig) -> urllib.request.OpenerDirector:
         cookie_jar = CookieJar()
-        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cookie_jar))
+        opener = _build_opener(cookie_jar)
         login_data = urllib.parse.urlencode(
             {
                 "username": config.admin_email,
@@ -211,6 +223,8 @@ class DesktopDeployer:
                 raise RuntimeError(
                     f"Login failed: HTTP {error.code} {error.reason}\n{details}"
                 ) from error
+        except urllib.error.URLError as error:
+            raise RuntimeError(f"Login failed: {error.reason}") from error
 
         self._verify_deploy_session(opener, config)
         return opener
