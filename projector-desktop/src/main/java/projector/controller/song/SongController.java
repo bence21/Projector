@@ -2654,7 +2654,7 @@ public class SongController {
                         long lastEmitTime = System.currentTimeMillis();
                         int matchesSinceEmit = 0;
                         for (Song song : candidates) {
-                            if (Thread.interrupted()) {
+                            if (songSearchCoordinator.isCancelled(generation)) {
                                 songSearchCoordinator.updateLivePartial(results);
                                 return;
                             }
@@ -2863,7 +2863,7 @@ public class SongController {
                     long lastEmitTime = System.currentTimeMillis();
                     int matchesSinceEmit = 0;
                     for (Song song : candidates) {
-                        if (Thread.interrupted()) {
+                        if (songSearchCoordinator.isCancelled(generation)) {
                             songSearchCoordinator.updateLivePartial(results);
                             return;
                         }
@@ -2882,8 +2882,8 @@ public class SongController {
                         }
                     }
                     if (wasOrdinalNumber) {
-                        sortSongCollectionElementsForSongs(query.ordinalNumber, query.collectionName, query.ordinalNumberInt, results);
-                        if (Thread.interrupted()) {
+                        sortSongCollectionElementsForSongs(query.ordinalNumber, query.collectionName, query.ordinalNumberInt, results, generation);
+                        if (songSearchCoordinator.isCancelled(generation)) {
                             songSearchCoordinator.updateLivePartial(results);
                             return;
                         }
@@ -3050,18 +3050,18 @@ public class SongController {
         }
     }
 
-    private void sortSongCollectionElementsForSongs(String ordinalNumber, String collectionName, int ordinalNumberInt, List<SearchedSong> tempSongList) {
+    private void sortSongCollectionElementsForSongs(String ordinalNumber, String collectionName, int ordinalNumberInt, List<SearchedSong> tempSongList, int generation) {
         Comparator<SongCollectionElement> sortBySongCollection = getSongCollectionElementComparator(collectionName, ordinalNumber, ordinalNumberInt);
         for (SearchedSong searchedSong : tempSongList) {
+            if (songSearchCoordinator.isCancelled(generation)) {
+                return;
+            }
             Song song = searchedSong.getSong();
             List<SongCollectionElement> songCollectionElements = song.getSongCollectionElements();
             if (songCollectionElements.size() > 1) {
                 List<SongCollectionElement> synchronizedList = Collections.synchronizedList(songCollectionElements);
                 synchronizedList.sort(sortBySongCollection);
                 song.setSongCollectionElements(synchronizedList);
-                if (Thread.interrupted()) {
-                    return;
-                }
             }
         }
     }
