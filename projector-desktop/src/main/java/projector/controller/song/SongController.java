@@ -14,6 +14,7 @@ import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Orientation;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -84,6 +85,7 @@ import projector.controller.song.util.OrderMethod;
 import projector.controller.song.util.ScheduleSong;
 import projector.controller.song.util.SearchedSong;
 import projector.controller.song.util.SongSearchCoordinator;
+import projector.controller.song.util.SongSearchMatch;
 import projector.controller.song.util.SongTextFlow;
 import projector.controller.song.util.SongVersionGroupUtil;
 import projector.controller.util.ControllerUtil;
@@ -508,16 +510,16 @@ public class SongController {
                             }
                             Text title = new Text(song.getTitle());
                             title.setFill(getSongTitleColor());
-                            Song canonicalSong = songService.getFromMemoryOrSong(song);
-                            ForkBadgeKind forkBadgeKind = SongForkBadgeFactory.resolve(canonicalSong);
-                            ImageView forkBadge = SongForkBadgeFactory.createFromKind(forkBadgeKind);
-                            addSongListTitleRow(children, title, forkBadge, song);
-                            if (searchedSong.getFoundAtVerse() != null) {
+                            children.add(title);
+                            if (SongSearchMatch.hasVisibleFoundAtVerse(searchedSong.getFoundAtVerse())) {
                                 Text text = new Text(searchedSong.getFoundAtVerse());
                                 text.setFill(Color.rgb(17, 150, 0));
                                 children.add(text);
                             }
-                            setGraphic(textFlow);
+                            Song canonicalSong = songService.getFromMemoryOrSong(song);
+                            ForkBadgeKind forkBadgeKind = SongForkBadgeFactory.resolve(canonicalSong);
+                            ImageView forkBadge = SongForkBadgeFactory.createFromKind(forkBadgeKind);
+                            setGraphic(songListCellGraphic(textFlow, forkBadge, song));
                         }
                     } catch (Exception e) {
                         LOG.error(e.getMessage(), e);
@@ -1444,19 +1446,24 @@ public class SongController {
         starButton.setVisible(b);
     }
 
-    private void addSongListTitleRow(ObservableList<Node> children, Text title, ImageView forkBadge, Song song) {
+    /**
+     * TextFlow stays text-only. A full-width BorderPane inside it wraps an extra blank line
+     * before the title. Icons sit beside the flow only when there is something to show.
+     */
+    private Node songListCellGraphic(TextFlow textFlow, ImageView forkBadge, Song song) {
         HBox rightBox = new HBox(4.0);
         if (forkBadge != null) {
             rightBox.getChildren().add(forkBadge);
         }
         addFavouriteStarImageForFavourite(song, rightBox);
-        BorderPane borderPane = new BorderPane();
-        borderPane.setLeft(title);
-        if (!rightBox.getChildren().isEmpty()) {
-            borderPane.setRight(rightBox);
+        if (rightBox.getChildren().isEmpty()) {
+            return textFlow;
         }
-        borderPane.setPrefWidth(Math.max(searchedSongListView.getWidth() - 25, 10));
-        children.add(borderPane);
+        BorderPane borderPane = new BorderPane();
+        borderPane.setCenter(textFlow);
+        borderPane.setRight(rightBox);
+        BorderPane.setAlignment(rightBox, Pos.TOP_RIGHT);
+        return borderPane;
     }
 
     private void addFavouriteStarImageForFavourite(Song song, HBox iconBox) {
@@ -2706,16 +2713,9 @@ public class SongController {
         } else {
             final List<SongVerse> verses = song.getVerses();
             for (SongVerse verse : verses) {
-                if (verse.getStrippedText().contains(searchText)) {
+                if (verse.getStrippedText() != null && verse.getStrippedText().contains(searchText)) {
                     contains = true;
-                    line = "\n";
-                    final int k = 35;
-                    final String text1 = verse.getText();
-                    if (text1.length() > k) {
-                        line += text1.substring(0, k).replaceAll("\\n", " ") + "...";
-                    } else {
-                        line += text1;
-                    }
+                    line = SongSearchMatch.verseMatchSnippet(verse.getText());
                     break;
                 }
             }
